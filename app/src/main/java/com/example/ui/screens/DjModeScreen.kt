@@ -41,6 +41,7 @@ import com.example.ui.theme.MonoBadgeStyle
 
 enum class DjSectionTab(val label: String, val testTag: String) {
     HOME("DJ Home", "dj_tab_home"),
+    STUDIO("DJ Studio", "dj_tab_studio"),
     AUTOMIX("Automix", "dj_tab_automix"),
     QUEUE("Queue", "dj_tab_queue"),
     PROFILES("Profiles", "dj_tab_profiles"),
@@ -84,6 +85,13 @@ fun DjModeScreen(
     onDeleteCustomProfile: (String) -> Unit,
     onUpsertGenreRule: (String, String, Boolean) -> Unit,
     onDeleteGenreRule: (String, String) -> Unit,
+    onLoadDeckTrack: (Int, String) -> Unit,
+    onToggleDeckPlayback: (Int) -> Unit,
+    onDeckCue: (Int) -> Unit,
+    onSetDeckCue: (Int) -> Unit,
+    onDeckJog: (Int, Long) -> Unit,
+    onDeckPitch: (Int, Float) -> Unit,
+    onDeckEq: (Int, Float, Float, Float) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     if (selectedTab != DjSectionTab.HOME) {
@@ -147,6 +155,18 @@ fun DjModeScreen(
 
         Box(modifier = Modifier.weight(1f)) {
             when (selectedTab) {
+                DjSectionTab.STUDIO -> ManualDjStudioScreen(
+                    tracks = tracks,
+                    state = automixState,
+                    onLoadTrack = onLoadDeckTrack,
+                    onTogglePlayback = onToggleDeckPlayback,
+                    onCue = onDeckCue,
+                    onSetCue = onSetDeckCue,
+                    onJog = onDeckJog,
+                    onPitch = onDeckPitch,
+                    onEq = onDeckEq,
+                )
+
                 DjSectionTab.HOME -> DjHomeSection(
                     automixState = automixState,
                     automixConfig = automixConfig,
