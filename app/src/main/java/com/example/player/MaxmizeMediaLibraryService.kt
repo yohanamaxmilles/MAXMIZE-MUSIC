@@ -160,6 +160,7 @@ class MaxmizeMediaLibraryService : MediaLibraryService() {
     private var djQueueJob: Job? = null
     private var recomputeDebounceJob: Job? = null
     private var tempoEaseJob: Job? = null
+    private var manualDeckTickerJob: Job? = null
 
     // Dual-Deck Automix runtime state (background-independent)
     private val djQueueMutex = Mutex()
@@ -200,6 +201,16 @@ class MaxmizeMediaLibraryService : MediaLibraryService() {
 
         attachDeckListeners(deckIndex = 0, player = deckA)
         attachDeckListeners(deckIndex = 1, player = deckB)
+
+        manualDeckTickerJob?.cancel()
+        manualDeckTickerJob = serviceScope.launch {
+            while (isActive) {
+                if (!automixActive && (deckA.isPlaying || deckB.isPlaying)) {
+                    publishAutomixRuntime()
+                }
+                delay(250L)
+            }
+        }
 
         serviceScope.launch {
             container.musicRepository.tracksFlow.collect { list ->
@@ -432,6 +443,7 @@ class MaxmizeMediaLibraryService : MediaLibraryService() {
         djQueueJob?.cancel()
         recomputeDebounceJob?.cancel()
         tempoEaseJob?.cancel()
+        manualDeckTickerJob?.cancel()
         RealtimeSpectrumBus.reset()
         djVoiceAnnouncer?.shutdown()
         djVoiceAnnouncer = null
