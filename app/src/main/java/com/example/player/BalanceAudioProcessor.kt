@@ -84,9 +84,12 @@ object RealtimeWaveformBus {
         val frame = samples.toList()
         if (deckIndex == 0) _deckA.value = frame else _deckB.value = frame
     }
+    fun clear(deckIndex: Int) {
+        if (deckIndex == 0) _deckA.value = List(96) { 0f } else _deckB.value = List(96) { 0f }
+    }
     fun reset() {
-        _deckA.value = List(96) { 0f }
-        _deckB.value = List(96) { 0f }
+        clear(0)
+        clear(1)
     }
 }
 
