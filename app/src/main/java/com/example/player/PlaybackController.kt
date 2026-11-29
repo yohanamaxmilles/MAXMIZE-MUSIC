@@ -624,6 +624,43 @@ class PlaybackController(
         )
     }
 
+    // --- Manual DJ deck controls ---
+    private fun sendDeckCommand(action: String, deckIndex: Int, args: Bundle = Bundle.EMPTY) {
+        val payload = Bundle(args).apply {
+            putInt(MaxmizeMediaLibraryService.ARG_DECK_INDEX, deckIndex.coerceIn(0, 1))
+        }
+        controller?.sendCustomCommand(SessionCommand(action, Bundle.EMPTY), payload)
+    }
+
+    fun loadDjDeckTrack(deckIndex: Int, trackId: String) {
+        sendDeckCommand(MaxmizeMediaLibraryService.CMD_LOAD_DECK_TRACK, deckIndex,
+            Bundle().apply { putString(MaxmizeMediaLibraryService.ARG_TRACK_ID, trackId) })
+    }
+
+    fun toggleDjDeckPlayback(deckIndex: Int) =
+        sendDeckCommand(MaxmizeMediaLibraryService.CMD_DECK_PLAY_PAUSE, deckIndex)
+
+    fun cueDjDeck(deckIndex: Int) =
+        sendDeckCommand(MaxmizeMediaLibraryService.CMD_DECK_CUE, deckIndex)
+
+    fun setDjDeckCuePoint(deckIndex: Int) =
+        sendDeckCommand(MaxmizeMediaLibraryService.CMD_DECK_SET_CUE, deckIndex)
+
+    fun jogDjDeck(deckIndex: Int, deltaMs: Long) =
+        sendDeckCommand(MaxmizeMediaLibraryService.CMD_DECK_JOG, deckIndex,
+            Bundle().apply { putLong(MaxmizeMediaLibraryService.ARG_LONG, deltaMs) })
+
+    fun setDjDeckPitch(deckIndex: Int, speed: Float) =
+        sendDeckCommand(MaxmizeMediaLibraryService.CMD_DECK_PITCH, deckIndex,
+            Bundle().apply { putFloat(MaxmizeMediaLibraryService.ARG_FLOAT, speed) })
+
+    fun setDjDeckEq(deckIndex: Int, low: Float, mid: Float, high: Float) =
+        sendDeckCommand(MaxmizeMediaLibraryService.CMD_DECK_EQ, deckIndex, Bundle().apply {
+            putFloat(MaxmizeMediaLibraryService.ARG_LOW, low)
+            putFloat(MaxmizeMediaLibraryService.ARG_MID, mid)
+            putFloat(MaxmizeMediaLibraryService.ARG_HIGH, high)
+        })
+
     private fun MediaItem.toFallbackTrack(): Track {
         val meta = mediaMetadata
         return Track(
