@@ -362,7 +362,6 @@ class MaxmizeMediaLibraryService : MediaLibraryService() {
                 if (deckIndex != activeDeckIndex) return
                 if (!isPlaying && !isMixingTransition) {
                     RealtimeSpectrumBus.reset()
-        RealtimeWaveformBus.reset()
                 }
                 updateWidgetFromPlayer()
                 if (!isPlaying) {
@@ -448,6 +447,7 @@ class MaxmizeMediaLibraryService : MediaLibraryService() {
         tempoEaseJob?.cancel()
         manualDeckTickerJob?.cancel()
         RealtimeSpectrumBus.reset()
+        RealtimeWaveformBus.reset()
         djVoiceAnnouncer?.shutdown()
         djVoiceAnnouncer = null
         container.audioEffectsManager.releaseEffects()
@@ -1343,6 +1343,7 @@ class MaxmizeMediaLibraryService : MediaLibraryService() {
                         player.setMediaItem(track.toMediaItem(), 0L)
                         player.prepare()
                         deckCuePositionsMs[index] = 0L
+                        RealtimeWaveformBus.clear(index)
                         publishAutomixRuntime()
                     }
                 }
