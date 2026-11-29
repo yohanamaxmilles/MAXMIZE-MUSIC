@@ -195,6 +195,8 @@ class MaxmizeMediaLibraryService : MediaLibraryService() {
 
         balanceProcessorA.emitSpectrum = true
         balanceProcessorB.emitSpectrum = false
+        balanceProcessorA.deckIndex = 0
+        balanceProcessorB.deckIndex = 1
 
         deckA = buildDeckPlayer(balanceProcessorA, handleFocus = true)
         deckB = buildDeckPlayer(balanceProcessorB, handleFocus = false)
@@ -360,6 +362,7 @@ class MaxmizeMediaLibraryService : MediaLibraryService() {
                 if (deckIndex != activeDeckIndex) return
                 if (!isPlaying && !isMixingTransition) {
                     RealtimeSpectrumBus.reset()
+        RealtimeWaveformBus.reset()
                 }
                 updateWidgetFromPlayer()
                 if (!isPlaying) {
