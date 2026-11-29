@@ -48,6 +48,7 @@ import com.example.ui.theme.MonoBadgeStyle
 
 enum class DjSectionTab(val label: String, val testTag: String) {
     HOME("Studio", "dj_tab_home"),
+    STUDIO("Dual Deck", "dj_tab_studio"),
     AUTOMIX("Automix", "dj_tab_automix"),
     QUEUE("Queue", "dj_tab_queue"),
     PROFILES("Profiles", "dj_tab_profiles"),
@@ -92,6 +93,13 @@ fun DjModeScreen(
     onDeleteCustomProfile: (String) -> Unit,
     onUpsertGenreRule: (String, String, Boolean) -> Unit,
     onDeleteGenreRule: (String, String) -> Unit,
+    onLoadDeckTrack: (Int, String) -> Unit,
+    onToggleDeckPlayback: (Int) -> Unit,
+    onDeckCue: (Int) -> Unit,
+    onSetDeckCue: (Int) -> Unit,
+    onDeckJog: (Int, Long) -> Unit,
+    onDeckPitch: (Int, Float) -> Unit,
+    onDeckEq: (Int, Float, Float, Float) -> Unit,
     onPreviewVoice: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -100,7 +108,7 @@ fun DjModeScreen(
     }
 
     var moreMenuExpanded by remember { mutableStateOf(false) }
-    val primaryTabs = listOf(DjSectionTab.HOME, DjSectionTab.AUTOMIX, DjSectionTab.QUEUE, DjSectionTab.ANALYSIS)
+    val primaryTabs = listOf(DjSectionTab.HOME, DjSectionTab.STUDIO, DjSectionTab.AUTOMIX, DjSectionTab.QUEUE, DjSectionTab.ANALYSIS)
     val moreTabs = listOf(DjSectionTab.PROFILES, DjSectionTab.RHYTHM, DjSectionTab.SETTINGS)
 
     Column(
@@ -149,6 +157,17 @@ fun DjModeScreen(
         HorizontalDivider(color = Color(0xFF202B37), thickness = 1.dp)
         Box(Modifier.weight(1f).fillMaxWidth().background(Color(0xFF090D12))) {
             when (selectedTab) {
+                DjSectionTab.STUDIO -> ManualDjStudioScreen(
+                    tracks = tracks,
+                    state = automixState,
+                    onLoadTrack = onLoadDeckTrack,
+                    onTogglePlayback = onToggleDeckPlayback,
+                    onCue = onDeckCue,
+                    onSetCue = onSetDeckCue,
+                    onJog = onDeckJog,
+                    onPitch = onDeckPitch,
+                    onEq = onDeckEq,
+                )
                 DjSectionTab.HOME -> DjHomeSection(
                     automixState, automixConfig, playbackState, analyses, tracks.size,
                     onStartAutomix, onStopAutomix, onTogglePlayPause, onSkipNextMix, onAnalyzeLibrary, onSelectTab,

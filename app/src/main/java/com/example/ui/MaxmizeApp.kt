@@ -538,6 +538,13 @@ fun MaxmizeApp(viewModel: MaxmizeViewModel) {
                                             onDeleteCustomProfile = viewModel::deleteCustomDjProfile,
                                             onUpsertGenreRule = viewModel::upsertGenreRule,
                                             onDeleteGenreRule = viewModel::deleteGenreRule,
+                                            onLoadDeckTrack = viewModel.playbackController::loadDjDeckTrack,
+                                            onToggleDeckPlayback = viewModel.playbackController::toggleDjDeckPlayback,
+                                            onDeckCue = viewModel.playbackController::cueDjDeck,
+                                            onSetDeckCue = viewModel.playbackController::setDjDeckCuePoint,
+                                            onDeckJog = viewModel.playbackController::jogDjDeck,
+                                            onDeckPitch = viewModel.playbackController::setDjDeckPitch,
+                                            onDeckEq = viewModel.playbackController::setDjDeckEq,
                                             onPreviewVoice = viewModel.playbackController::previewDjVoice,
                                         )
                                     }

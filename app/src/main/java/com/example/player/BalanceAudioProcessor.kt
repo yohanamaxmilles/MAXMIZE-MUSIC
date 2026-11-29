@@ -11,6 +11,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import java.nio.ByteBuffer
 import kotlin.math.PI
 import kotlin.math.cos
+import kotlin.math.abs
 import kotlin.math.exp
 import kotlin.math.sqrt
 
@@ -31,8 +32,10 @@ object RealtimeSpectrumBus {
         1000.0, 1600.0, 2500.0, 4000.0, 6400.0, 10000.0,
     )
 
+    fun hasSubscribers(): Boolean = _bands.subscriptionCount.value > 0
+
     fun publishFrame(monoWindow: FloatArray, count: Int, sampleRate: Int) {
-        if (count < 64 || sampleRate <= 0) return
+        if (_bands.subscriptionCount.value == 0 || count < 64 || sampleRate <= 0) return
         val now = android.os.SystemClock.elapsedRealtime()
         if (now - lastPublishMs < 40L) return
         lastPublishMs = now
@@ -72,6 +75,24 @@ object RealtimeSpectrumBus {
     }
 }
 
+object RealtimeWaveformBus {
+    private val _deckA = MutableStateFlow(List(96) { 0f })
+    private val _deckB = MutableStateFlow(List(96) { 0f })
+    val deckA: StateFlow<List<Float>> = _deckA.asStateFlow()
+    val deckB: StateFlow<List<Float>> = _deckB.asStateFlow()
+    fun publish(deckIndex: Int, samples: FloatArray) {
+        val frame = samples.toList()
+        if (deckIndex == 0) _deckA.value = frame else _deckB.value = frame
+    }
+    fun clear(deckIndex: Int) {
+        if (deckIndex == 0) _deckA.value = List(96) { 0f } else _deckB.value = List(96) { 0f }
+    }
+    fun reset() {
+        clear(0)
+        clear(1)
+    }
+}
+
 @OptIn(UnstableApi::class)
 class BalanceAudioProcessor : BaseAudioProcessor() {
 
@@ -83,6 +104,9 @@ class BalanceAudioProcessor : BaseAudioProcessor() {
 
     @Volatile
     var emitSpectrum: Boolean = true
+
+    @Volatile
+    var deckIndex: Int = 0
 
     @Volatile private var lowBandGain: Float = 1.0f
     @Volatile private var midBandGain: Float = 1.0f
@@ -97,6 +121,9 @@ class BalanceAudioProcessor : BaseAudioProcessor() {
 
     private val spectrumWindow = FloatArray(256)
     private var windowFill = 0
+    private val waveformWindow = FloatArray(96)
+    private var waveformFill = 0
+    private var waveformSampleCounter = 0
     private var configuredSampleRate = 44100
 
     fun setBalance(value: Float) {
@@ -147,7 +174,7 @@ class BalanceAudioProcessor : BaseAudioProcessor() {
         val highGain = highBandGain
         val leftGain = (if (currentBalance > 0f) (1f - currentBalance).coerceIn(0f, 1f) else 1f) * normGain
         val rightGain = (if (currentBalance < 0f) (1f + currentBalance).coerceIn(0f, 1f) else 1f) * normGain
-        val shouldEmit = emitSpectrum
+        val shouldEmit = emitSpectrum && RealtimeSpectrumBus.hasSubscribers()
 
         val outputBuffer = replaceOutputBuffer(remaining)
         while (inputBuffer.remaining() >= 4) {
@@ -174,6 +201,16 @@ class BalanceAudioProcessor : BaseAudioProcessor() {
                 .coerceIn(Short.MIN_VALUE.toInt(), Short.MAX_VALUE.toInt()).toShort()
             outputBuffer.putShort(adjustedLeft)
             outputBuffer.putShort(adjustedRight)
+
+            waveformSampleCounter++
+            if (waveformSampleCounter >= 64) {
+                waveformSampleCounter = 0
+                waveformWindow[waveformFill++] = maxOf(abs(adjustedLeft.toFloat()), abs(adjustedRight.toFloat())) / 32768f
+                if (waveformFill >= waveformWindow.size) {
+                    RealtimeWaveformBus.publish(deckIndex, waveformWindow)
+                    waveformFill = 0
+                }
+            }
 
             if (shouldEmit) {
                 spectrumWindow[windowFill++] = ((adjustedLeft + adjustedRight) * 0.5f) / 32768f

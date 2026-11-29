@@ -91,12 +91,23 @@ class MaxmizeMediaLibraryService : MediaLibraryService() {
         const val CMD_MOVE_DJ_QUEUE = "com.example.cmd.MOVE_DJ_QUEUE"
         const val CMD_REMOVE_DJ_QUEUE = "com.example.cmd.REMOVE_DJ_QUEUE"
         const val CMD_PLAY_DJ_TRACK_NOW = "com.example.cmd.PLAY_DJ_TRACK_NOW"
+        const val CMD_LOAD_DECK_TRACK = "com.example.cmd.LOAD_DECK_TRACK"
+        const val CMD_DECK_PLAY_PAUSE = "com.example.cmd.DECK_PLAY_PAUSE"
+        const val CMD_DECK_CUE = "com.example.cmd.DECK_CUE"
+        const val CMD_DECK_SET_CUE = "com.example.cmd.DECK_SET_CUE"
+        const val CMD_DECK_JOG = "com.example.cmd.DECK_JOG"
+        const val CMD_DECK_PITCH = "com.example.cmd.DECK_PITCH"
+        const val CMD_DECK_EQ = "com.example.cmd.DECK_EQ"
 
         const val ARG_FLOAT = "arg_float"
         const val ARG_INT = "arg_int"
         const val ARG_INT_2 = "arg_int_2"
         const val ARG_LONG = "arg_long"
         const val ARG_TRACK_ID = "arg_track_id"
+        const val ARG_DECK_INDEX = "arg_deck_index"
+        const val ARG_LOW = "arg_low"
+        const val ARG_MID = "arg_mid"
+        const val ARG_HIGH = "arg_high"
 
         const val EXTRA_SLEEP_ACTIVE = "sleep_active"
         const val EXTRA_SLEEP_REMAINING_MS = "sleep_remaining_ms"
@@ -121,6 +132,7 @@ class MaxmizeMediaLibraryService : MediaLibraryService() {
     private lateinit var deckA: ExoPlayer
     private lateinit var deckB: ExoPlayer
     private var activeDeckIndex: Int = 0
+    private val deckCuePositionsMs = longArrayOf(0L, 0L)
     private val activePlayer: ExoPlayer get() = if (activeDeckIndex == 0) deckA else deckB
     private val standbyPlayer: ExoPlayer get() = if (activeDeckIndex == 0) deckB else deckA
 
@@ -148,6 +160,7 @@ class MaxmizeMediaLibraryService : MediaLibraryService() {
     private var djQueueJob: Job? = null
     private var recomputeDebounceJob: Job? = null
     private var tempoEaseJob: Job? = null
+    private var manualDeckTickerJob: Job? = null
 
     // Dual-Deck Automix runtime state (background-independent)
     private val djQueueMutex = Mutex()
@@ -182,12 +195,24 @@ class MaxmizeMediaLibraryService : MediaLibraryService() {
 
         balanceProcessorA.emitSpectrum = true
         balanceProcessorB.emitSpectrum = false
+        balanceProcessorA.deckIndex = 0
+        balanceProcessorB.deckIndex = 1
 
         deckA = buildDeckPlayer(balanceProcessorA, handleFocus = true)
         deckB = buildDeckPlayer(balanceProcessorB, handleFocus = false)
 
         attachDeckListeners(deckIndex = 0, player = deckA)
         attachDeckListeners(deckIndex = 1, player = deckB)
+
+        manualDeckTickerJob?.cancel()
+        manualDeckTickerJob = serviceScope.launch {
+            while (isActive) {
+                if (!automixActive && (deckA.isPlaying || deckB.isPlaying)) {
+                    publishAutomixRuntime()
+                }
+                delay(250L)
+            }
+        }
 
         serviceScope.launch {
             container.musicRepository.tracksFlow.collect { list ->
@@ -420,7 +445,9 @@ class MaxmizeMediaLibraryService : MediaLibraryService() {
         djQueueJob?.cancel()
         recomputeDebounceJob?.cancel()
         tempoEaseJob?.cancel()
+        manualDeckTickerJob?.cancel()
         RealtimeSpectrumBus.reset()
+        RealtimeWaveformBus.reset()
         djVoiceAnnouncer?.shutdown()
         djVoiceAnnouncer = null
         container.audioEffectsManager.releaseEffects()
@@ -1220,6 +1247,13 @@ class MaxmizeMediaLibraryService : MediaLibraryService() {
                 .add(SessionCommand(CMD_MOVE_DJ_QUEUE, Bundle.EMPTY))
                 .add(SessionCommand(CMD_REMOVE_DJ_QUEUE, Bundle.EMPTY))
                 .add(SessionCommand(CMD_PLAY_DJ_TRACK_NOW, Bundle.EMPTY))
+                .add(SessionCommand(CMD_LOAD_DECK_TRACK, Bundle.EMPTY))
+                .add(SessionCommand(CMD_DECK_PLAY_PAUSE, Bundle.EMPTY))
+                .add(SessionCommand(CMD_DECK_CUE, Bundle.EMPTY))
+                .add(SessionCommand(CMD_DECK_SET_CUE, Bundle.EMPTY))
+                .add(SessionCommand(CMD_DECK_JOG, Bundle.EMPTY))
+                .add(SessionCommand(CMD_DECK_PITCH, Bundle.EMPTY))
+                .add(SessionCommand(CMD_DECK_EQ, Bundle.EMPTY))
                 .build()
 
             return MediaSession.ConnectionResult.AcceptedResultBuilder(session)
@@ -1299,6 +1333,64 @@ class MaxmizeMediaLibraryService : MediaLibraryService() {
                             beginDualDeckTransition(2200L)
                         }
                     }
+                }
+                CMD_LOAD_DECK_TRACK -> {
+                    val index = args.getInt(ARG_DECK_INDEX, 0).coerceIn(0, 1)
+                    val track = args.getString(ARG_TRACK_ID)?.let { allTracksCache[it] }
+                    if (track != null && !automixActive) {
+                        val player = if (index == 0) deckA else deckB
+                        player.pause()
+                        player.setMediaItem(track.toMediaItem(), 0L)
+                        player.prepare()
+                        deckCuePositionsMs[index] = 0L
+                        RealtimeWaveformBus.clear(index)
+                        publishAutomixRuntime()
+                    }
+                }
+                CMD_DECK_PLAY_PAUSE -> {
+                    val index = args.getInt(ARG_DECK_INDEX, 0).coerceIn(0, 1)
+                    val player = if (index == 0) deckA else deckB
+                    if (player.mediaItemCount > 0) {
+                        if (player.isPlaying) player.pause() else player.play()
+                    }
+                    publishAutomixRuntime()
+                }
+                CMD_DECK_SET_CUE -> {
+                    val index = args.getInt(ARG_DECK_INDEX, 0).coerceIn(0, 1)
+                    val player = if (index == 0) deckA else deckB
+                    if (player.mediaItemCount > 0) deckCuePositionsMs[index] = player.currentPosition.coerceAtLeast(0L)
+                }
+                CMD_DECK_CUE -> {
+                    val index = args.getInt(ARG_DECK_INDEX, 0).coerceIn(0, 1)
+                    val player = if (index == 0) deckA else deckB
+                    if (player.mediaItemCount > 0) {
+                        player.pause()
+                        player.seekTo(deckCuePositionsMs[index].coerceAtLeast(0L))
+                    }
+                    publishAutomixRuntime()
+                }
+                CMD_DECK_JOG -> {
+                    val index = args.getInt(ARG_DECK_INDEX, 0).coerceIn(0, 1)
+                    val player = if (index == 0) deckA else deckB
+                    if (player.mediaItemCount > 0) {
+                        player.seekTo((player.currentPosition + args.getLong(ARG_LONG, 0L)).coerceIn(0L, player.duration.takeIf { it > 0L } ?: Long.MAX_VALUE))
+                    }
+                    publishAutomixRuntime()
+                }
+                CMD_DECK_PITCH -> {
+                    val index = args.getInt(ARG_DECK_INDEX, 0).coerceIn(0, 1)
+                    val player = if (index == 0) deckA else deckB
+                    val speed = args.getFloat(ARG_FLOAT, 1f).coerceIn(0.8f, 1.2f)
+                    player.playbackParameters = PlaybackParameters(speed)
+                    publishAutomixRuntime()
+                }
+                CMD_DECK_EQ -> {
+                    val index = args.getInt(ARG_DECK_INDEX, 0).coerceIn(0, 1)
+                    val low = args.getFloat(ARG_LOW, 1f).coerceIn(0f, 1.8f)
+                    val mid = args.getFloat(ARG_MID, 1f).coerceIn(0f, 1.8f)
+                    val high = args.getFloat(ARG_HIGH, 1f).coerceIn(0f, 1.8f)
+                    if (index == 0) balanceProcessorA.setDjEq(low, mid, high)
+                    else balanceProcessorB.setDjEq(low, mid, high)
                 }
                 CMD_GET_STATE_EXTRAS -> {
                     val out = Bundle().apply {
