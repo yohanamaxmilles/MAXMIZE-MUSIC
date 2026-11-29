@@ -123,6 +123,37 @@ fun DjHomeSection(
             }
         }
 
+        Text("DUAL DECK WORKSPACE", style = MaterialTheme.typography.labelMedium, color = StudioMuted, fontWeight = FontWeight.Bold)
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            DjDeckPanel(
+                label = "DECK A",
+                deckName = automixState.deckA.deckName,
+                trackTitle = automixState.deckA.track?.title ?: if (automixState.activeDeckIndex == 0) playbackState.currentTrack?.title else null,
+                artist = automixState.deckA.track?.artist ?: if (automixState.activeDeckIndex == 0) playbackState.currentTrack?.artist else null,
+                bpm = automixState.deckA.bpm,
+                key = automixState.deckA.camelotCode,
+                active = automixState.activeDeckIndex == 0,
+                modifier = Modifier.weight(1f),
+            )
+            DjDeckPanel(
+                label = "DECK B",
+                deckName = automixState.deckB.deckName,
+                trackTitle = automixState.deckB.track?.title ?: if (automixState.activeDeckIndex == 1) playbackState.currentTrack?.title else null,
+                artist = automixState.deckB.track?.artist ?: if (automixState.activeDeckIndex == 1) playbackState.currentTrack?.artist else null,
+                bpm = automixState.deckB.bpm,
+                key = automixState.deckB.camelotCode,
+                active = automixState.activeDeckIndex == 1,
+                modifier = Modifier.weight(1f),
+            )
+        }
+        Text(
+            if (automixState.isActive) "AUTOMIX ENGINE · ${if (automixState.activeDeckIndex == 0) "A → B" else "B → A"}"
+            else "LOAD TRACKS THROUGH YOUR DJ QUEUE TO PREPARE BOTH DECKS",
+            style = MaterialTheme.typography.labelSmall,
+            color = StudioMuted,
+            fontWeight = FontWeight.Bold,
+        )
+
         Text("UP NEXT", style = MaterialTheme.typography.labelMedium, color = StudioMuted, fontWeight = FontWeight.Bold)
         Card(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(20.dp), colors = CardDefaults.cardColors(containerColor = StudioCard)) {
             Row(Modifier.fillMaxWidth().padding(15.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -152,6 +183,43 @@ fun DjHomeSection(
                 }
                 OutlinedButton(onClick = onAnalyzeLibrary, enabled = !automixState.isAnalyzing, shape = RoundedCornerShape(12.dp)) {
                     Text(if (automixState.isAnalyzing) "WORKING" else "ANALYSE")
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun DjDeckPanel(
+    label: String,
+    deckName: String,
+    trackTitle: String?,
+    artist: String?,
+    bpm: Float,
+    key: String,
+    active: Boolean,
+    modifier: Modifier = Modifier,
+) {
+    Card(
+        modifier = modifier,
+        shape = RoundedCornerShape(18.dp),
+        colors = CardDefaults.cardColors(containerColor = if (active) Color(0xFF1A2B2A) else Color(0xFF121B25)),
+    ) {
+        Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                Text(label, style = MaterialTheme.typography.labelMedium, color = StudioAccent, fontWeight = FontWeight.ExtraBold)
+                Text(if (active) "ON AIR" else "STANDBY", style = MaterialTheme.typography.labelSmall, color = if (active) Color(0xFF6BE0AE) else StudioMuted, fontWeight = FontWeight.Bold)
+            }
+            Text(trackTitle ?: "No track loaded", style = MaterialTheme.typography.titleSmall, color = Color.White, fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis, minLines = 2)
+            Text(artist ?: deckName, style = MaterialTheme.typography.bodySmall, color = StudioMuted, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Row(Modifier.fillMaxWidth().background(Color(0xFF0B121A), RoundedCornerShape(10.dp)).padding(vertical = 9.dp), horizontalArrangement = Arrangement.SpaceEvenly) {
+                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    Text("BPM", style = MaterialTheme.typography.labelSmall, color = StudioMuted)
+                    Text(if (bpm > 0f) bpm.roundToInt().toString() else "--", style = MaterialTheme.typography.titleMedium, color = Color.White, fontWeight = FontWeight.Bold)
+                }
+                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    Text("KEY", style = MaterialTheme.typography.labelSmall, color = StudioMuted)
+                    Text(key.takeIf { it.isNotBlank() && it != "--" } ?: "--", style = MaterialTheme.typography.titleMedium, color = Color.White, fontWeight = FontWeight.Bold)
                 }
             }
         }
