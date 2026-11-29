@@ -7,13 +7,10 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.IntentSenderRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
-import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideInVertically
-import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -25,6 +22,19 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.CloudQueue
+import androidx.compose.material.icons.outlined.GraphicEq
+import androidx.compose.material.icons.outlined.Home
+import androidx.compose.material.icons.outlined.LibraryMusic
+import androidx.compose.material.icons.outlined.QueueMusic
+import androidx.compose.material.icons.outlined.Search
+import androidx.compose.material.icons.rounded.CloudQueue
+import androidx.compose.material.icons.rounded.GraphicEq
+import androidx.compose.material.icons.rounded.Home
+import androidx.compose.material.icons.rounded.LibraryMusic
+import androidx.compose.material.icons.rounded.QueueMusic
+import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
@@ -56,7 +66,6 @@ import com.example.ui.components.EditMetadataSheet
 import com.example.ui.components.MaxmizeBottomBar
 import com.example.ui.components.MaxmizeNavigationRail
 import com.example.ui.components.MiniPlayer
-import com.example.ui.components.MaxmizeIcons
 import com.example.ui.components.NavDestinationItem
 import com.example.ui.components.SleepTimerSheet
 import com.example.ui.components.TrackInfoSheet
@@ -69,11 +78,11 @@ import com.example.ui.screens.DjModeScreen
 import com.example.ui.screens.DjQueueScreen
 import com.example.ui.screens.DjSectionTab
 import com.example.ui.screens.EqualizerScreen
-import com.example.ui.lyrics.LyricsScreen
-import com.example.ui.lyrics.LyricsViewModel
 import com.example.ui.screens.HomeScreen
 import com.example.ui.screens.LibraryScreen
+import com.example.ui.screens.LyricsSheet
 import com.example.ui.screens.NowPlayingScreen
+import com.example.ui.screens.OnlineMusicScreen
 import com.example.ui.screens.PlaylistDetailScreen
 import com.example.ui.screens.PlaylistsScreen
 import com.example.ui.screens.SearchScreen
@@ -89,14 +98,41 @@ private data class TopRouteBinding(
 )
 
 @Composable
-fun MaxmizeApp(
-    viewModel: MaxmizeViewModel,
-    lyricsViewModel: LyricsViewModel,
-) {
+fun MaxmizeApp(viewModel: MaxmizeViewModel) {
     val context = LocalContext.current
     val prefs by viewModel.preferences.collectAsStateWithLifecycle()
+    val tracks by viewModel.tracks.collectAsStateWithLifecycle()
+    val sortedTracks by viewModel.sortedTracks.collectAsStateWithLifecycle()
+    val albums by viewModel.albums.collectAsStateWithLifecycle()
+    val artists by viewModel.artists.collectAsStateWithLifecycle()
+    val genres by viewModel.genres.collectAsStateWithLifecycle()
+    val folders by viewModel.folders.collectAsStateWithLifecycle()
+    val excludedFolders by viewModel.excludedFolders.collectAsStateWithLifecycle()
+    val playlists by viewModel.playlists.collectAsStateWithLifecycle()
+    val searchHistory by viewModel.searchHistory.collectAsStateWithLifecycle()
+    val searchQuery by viewModel.searchQuery.collectAsStateWithLifecycle()
+    val searchResults by viewModel.searchResults.collectAsStateWithLifecycle()
+    val scanState by viewModel.scanState.collectAsStateWithLifecycle()
     val playbackState by viewModel.playbackState.collectAsStateWithLifecycle()
+    val equalizerState by viewModel.equalizerState.collectAsStateWithLifecycle()
     val automixState by viewModel.automixState.collectAsStateWithLifecycle()
+    val trackAnalyses by viewModel.trackAnalyses.collectAsStateWithLifecycle()
+    val mixHistory by viewModel.mixHistory.collectAsStateWithLifecycle()
+    val selectedCategory by viewModel.selectedLibraryCategory.collectAsStateWithLifecycle()
+    val selectedDjTab by viewModel.selectedDjTab.collectAsStateWithLifecycle()
+    val currentLyrics by viewModel.currentLyrics.collectAsStateWithLifecycle()
+    val lyricsCandidates by viewModel.lyricsCandidates.collectAsStateWithLifecycle()
+    val isSearchingLyrics by viewModel.isSearchingLyrics.collectAsStateWithLifecycle()
+    val lyricsBatchStatus by viewModel.lyricsBatchStatus.collectAsStateWithLifecycle()
+    val customDjProfiles by viewModel.customDjProfiles.collectAsStateWithLifecycle()
+    val genreRules by viewModel.genreRules.collectAsStateWithLifecycle()
+    val undoHistory by viewModel.undoHistory.collectAsStateWithLifecycle()
+    val failedArtworkCount by viewModel.failedArtworkCount.collectAsStateWithLifecycle()
+    val metadataHealth by viewModel.metadataHealth.collectAsStateWithLifecycle()
+    val libraryStats by viewModel.libraryStats.collectAsStateWithLifecycle()
+    val artworkCandidates by viewModel.artworkCandidates.collectAsStateWithLifecycle()
+    val isSearchingArtwork by viewModel.isSearchingArtwork.collectAsStateWithLifecycle()
+    val artworkBatchStatus by viewModel.artworkBatchStatus.collectAsStateWithLifecycle()
 
     var hasAudioPerm by remember { mutableStateOf(viewModel.hasAudioPermission()) }
     var isNowPlayingOpen by remember { mutableStateOf(false) }
@@ -107,7 +143,16 @@ fun MaxmizeApp(
     var infoTrack by remember { mutableStateOf<Track?>(null) }
     var editMetadataTrack by remember { mutableStateOf<Track?>(null) }
 
+    // Reactive Lyrics Overlay State:
+    // When lyricsOverrideTrackId == null, LyricsSheet binds directly to playbackState.currentTrack,
+    // ensuring Song A -> Song B transitions immediately update displayed lyrics!
     var isLyricsOverlayOpen by remember { mutableStateOf(false) }
+    var lyricsOverrideTrackId by remember { mutableStateOf<String?>(null) }
+    val activeLyricsTrack = remember(isLyricsOverlayOpen, lyricsOverrideTrackId, tracks, playbackState.currentTrack) {
+        if (!isLyricsOverlayOpen) null
+        else if (lyricsOverrideTrackId != null) tracks.firstOrNull { it.id == lyricsOverrideTrackId }
+        else playbackState.currentTrack
+    }
 
     var showSleepTimerSheet by remember { mutableStateOf(false) }
     var pendingWriteEdit by remember { mutableStateOf<PendingWriteEdit?>(null) }
@@ -116,12 +161,6 @@ fun MaxmizeApp(
 
     LaunchedEffect(Unit) {
         viewModel.snackbarMessages.collect { msg ->
-            snackbarHostState.showSnackbar(msg)
-        }
-    }
-
-    LaunchedEffect(Unit) {
-        lyricsViewModel.statusMessages.collect { msg ->
             snackbarHostState.showSnackbar(msg)
         }
     }
@@ -221,30 +260,34 @@ fun MaxmizeApp(
     val topBindings = remember {
         listOf(
             TopRouteBinding(
-                NavDestinationItem("home", "Home", MaxmizeIcons.HomeFilled, MaxmizeIcons.Home, "nav_home"),
+                NavDestinationItem("home", "Home", Icons.Rounded.Home, Icons.Outlined.Home, "nav_home"),
                 MaxmizeRoute.Home,
             ),
             TopRouteBinding(
-                NavDestinationItem("library", "Library", MaxmizeIcons.LibraryFilled, MaxmizeIcons.Library, "nav_library"),
+                NavDestinationItem("library", "Library", Icons.Rounded.LibraryMusic, Icons.Outlined.LibraryMusic, "nav_library"),
                 MaxmizeRoute.Library,
+            ),
+            TopRouteBinding(
+                NavDestinationItem("online", "Online", Icons.Rounded.CloudQueue, Icons.Outlined.CloudQueue, "nav_online"),
+                MaxmizeRoute.Online,
             ),
             TopRouteBinding(
                 NavDestinationItem(
                     id = "dj_mode",
                     label = "DJ Mode",
-                    selectedIcon = MaxmizeIcons.PulseFilled,
-                    unselectedIcon = MaxmizeIcons.Pulse,
+                    selectedIcon = Icons.Rounded.GraphicEq,
+                    unselectedIcon = Icons.Outlined.GraphicEq,
                     testTag = "nav_dj_mode",
                     accentHighlighted = true,
                 ),
                 MaxmizeRoute.DjMode,
             ),
             TopRouteBinding(
-                NavDestinationItem("playlists", "Playlists", MaxmizeIcons.QueueFilled, MaxmizeIcons.Queue, "nav_playlists"),
+                NavDestinationItem("playlists", "Playlists", Icons.Rounded.QueueMusic, Icons.Outlined.QueueMusic, "nav_playlists"),
                 MaxmizeRoute.Playlists,
             ),
             TopRouteBinding(
-                NavDestinationItem("search", "Search", MaxmizeIcons.SearchFilled, MaxmizeIcons.Search, "nav_search"),
+                NavDestinationItem("search", "Search", Icons.Rounded.Search, Icons.Outlined.Search, "nav_search"),
                 MaxmizeRoute.Search,
             ),
         )
@@ -269,9 +312,16 @@ fun MaxmizeApp(
             }
             TrackMenuEvent.AddToPlaylist -> playlistTargetTracks = listOf(track)
             TrackMenuEvent.EditMetadata -> editMetadataTrack = track
-            TrackMenuEvent.AutoFixMetadata -> viewModel.smartAutoFixTrack(track)
             TrackMenuEvent.ViewLyrics -> {
-                lyricsViewModel.openForTrack(track)
+                if (track.id == playbackState.currentTrack?.id) {
+                    lyricsOverrideTrackId = null
+                    if (currentLyrics?.trackId != track.id) {
+                        viewModel.loadLyrics(track)
+                    }
+                } else {
+                    lyricsOverrideTrackId = track.id
+                    viewModel.loadLyrics(track)
+                }
                 isLyricsOverlayOpen = true
             }
             TrackMenuEvent.GoToAlbum -> {
@@ -284,45 +334,19 @@ fun MaxmizeApp(
         }
     }
 
-    val dismissTransientOverlays = {
-        isNowPlayingOpen = false
-        isLyricsOverlayOpen = false
-        lyricsViewModel.clearTrackOverride()
-        showSleepTimerSheet = false
-        playlistTargetTracks = null
-        multiSelectPlaylistIds = null
-        infoTrack = null
-        editMetadataTrack = null
-    }
-
-    val isTopDestination: (androidx.navigation.NavDestination?) -> Boolean = { dest ->
-        dest != null && topBindings.any { dest.hasRoute(it.route::class) }
-    }
-
     val navigateTopLevel: (MaxmizeRoute) -> Unit = { route ->
-        dismissTransientOverlays()
-        // Pop any pushed secondary screens (Settings, Equalizer, Detail views, etc.) before
-        // switching or returning to a top-level tab so Settings never gets saved into tab state.
-        while (navController.currentDestination?.let { !isTopDestination(it) } == true) {
-            if (!navController.popBackStack()) break
-        }
-        if (navController.currentDestination?.hasRoute(route::class) != true) {
-            navController.navigate(route) {
-                popUpTo(navController.graph.findStartDestination().id) {
-                    saveState = true
-                }
-                launchSingleTop = true
-                restoreState = true
+        navController.navigate(route) {
+            popUpTo(navController.graph.findStartDestination().id) {
+                saveState = true
             }
+            launchSingleTop = true
+            restoreState = true
         }
     }
 
     val openSettings: () -> Unit = {
-        dismissTransientOverlays()
-        if (navController.currentDestination?.hasRoute(MaxmizeRoute.Settings::class) != true) {
-            navController.navigate(MaxmizeRoute.Settings) {
-                launchSingleTop = true
-            }
+        navController.navigate(MaxmizeRoute.Settings) {
+            launchSingleTop = true
         }
     }
 
@@ -361,7 +385,6 @@ fun MaxmizeApp(
                                 if (playbackState.currentTrack != null) {
                                     MiniPlayer(
                                         playbackState = playbackState,
-                                        positionMsFlow = viewModel.playbackPositionMs,
                                         isAutomixActive = automixState.isActive,
                                         onOpenNowPlaying = { isNowPlayingOpen = true },
                                         onTogglePlayPause = viewModel.playbackController::togglePlayPause,
@@ -399,50 +422,17 @@ fun MaxmizeApp(
                                 NavHost(
                                     navController = navController,
                                     startDestination = MaxmizeRoute.Home,
-                                    enterTransition = {
-                                        if (isTopDestination(initialState.destination) && isTopDestination(targetState.destination)) {
-                                            fadeIn(tween(150, easing = FastOutSlowInEasing))
-                                        } else {
-                                            slideInHorizontally(tween(240, easing = FastOutSlowInEasing)) { it / 5 } +
-                                                fadeIn(tween(180))
-                                        }
-                                    },
-                                    exitTransition = {
-                                        if (isTopDestination(initialState.destination) && isTopDestination(targetState.destination)) {
-                                            fadeOut(tween(110, easing = FastOutSlowInEasing))
-                                        } else {
-                                            slideOutHorizontally(tween(200, easing = FastOutSlowInEasing)) { -it / 6 } +
-                                                fadeOut(tween(150))
-                                        }
-                                    },
-                                    popEnterTransition = {
-                                        if (isTopDestination(initialState.destination) && isTopDestination(targetState.destination)) {
-                                            fadeIn(tween(150, easing = FastOutSlowInEasing))
-                                        } else {
-                                            slideInHorizontally(tween(220, easing = FastOutSlowInEasing)) { -it / 6 } +
-                                                fadeIn(tween(180))
-                                        }
-                                    },
-                                    popExitTransition = {
-                                        if (isTopDestination(initialState.destination) && isTopDestination(targetState.destination)) {
-                                            fadeOut(tween(110, easing = FastOutSlowInEasing))
-                                        } else {
-                                            slideOutHorizontally(tween(220, easing = FastOutSlowInEasing)) { it / 5 } +
-                                                fadeOut(tween(150))
-                                        }
-                                    },
+                                    enterTransition = { fadeIn(tween(180)) },
+                                    exitTransition = { fadeOut(tween(140)) },
+                                    popEnterTransition = { fadeIn(tween(180)) },
+                                    popExitTransition = { fadeOut(tween(140)) },
                                 ) {
                                     composable<MaxmizeRoute.Home> {
-                                        val tracks by viewModel.tracks.collectAsStateWithLifecycle()
-                                        val albums by viewModel.albums.collectAsStateWithLifecycle()
-                                        val playlists by viewModel.playlists.collectAsStateWithLifecycle()
-                                        val scanState by viewModel.scanState.collectAsStateWithLifecycle()
                                         HomeScreen(
                                             tracks = tracks,
                                             albums = albums,
                                             playlists = playlists,
                                             playbackState = playbackState,
-                                            positionMsFlow = viewModel.playbackPositionMs,
                                             scanState = scanState,
                                             hasAudioPermission = hasAudioPerm,
                                             isAutomixActive = automixState.isActive,
@@ -455,7 +445,6 @@ fun MaxmizeApp(
                                             onOpenNowPlaying = { isNowPlayingOpen = true },
                                             onOpenSettings = openSettings,
                                             onOpenDjMode = { openDjMode(DjSectionTab.HOME) },
-                                            onOpenSearch = { navigateTopLevel(MaxmizeRoute.Search) },
                                             onOpenCategory = { category ->
                                                 viewModel.selectLibraryCategory(category)
                                                 navigateTopLevel(MaxmizeRoute.Library)
@@ -471,15 +460,11 @@ fun MaxmizeApp(
                                         )
                                     }
 
+                                    composable<MaxmizeRoute.Online> {
+                                        OnlineMusicScreen()
+                                    }
+
                                     composable<MaxmizeRoute.Library> {
-                                        val selectedCategory by viewModel.selectedLibraryCategory.collectAsStateWithLifecycle()
-                                        val sortedTracks by viewModel.sortedTracks.collectAsStateWithLifecycle()
-                                        val tracks by viewModel.tracks.collectAsStateWithLifecycle()
-                                        val albums by viewModel.albums.collectAsStateWithLifecycle()
-                                        val artists by viewModel.artists.collectAsStateWithLifecycle()
-                                        val genres by viewModel.genres.collectAsStateWithLifecycle()
-                                        val folders by viewModel.folders.collectAsStateWithLifecycle()
-                                        val scanState by viewModel.scanState.collectAsStateWithLifecycle()
                                         LibraryScreen(
                                             selectedCategory = selectedCategory,
                                             onSelectCategory = viewModel::selectLibraryCategory,
@@ -510,14 +495,6 @@ fun MaxmizeApp(
                                     }
 
                                     composable<MaxmizeRoute.DjMode> {
-                                        val selectedDjTab by viewModel.selectedDjTab.collectAsStateWithLifecycle()
-                                        val tracks by viewModel.tracks.collectAsStateWithLifecycle()
-                                        val trackAnalyses by viewModel.trackAnalyses.collectAsStateWithLifecycle()
-                                        val mixHistory by viewModel.mixHistory.collectAsStateWithLifecycle()
-                                        val genres by viewModel.genres.collectAsStateWithLifecycle()
-                                        val playlists by viewModel.playlists.collectAsStateWithLifecycle()
-                                        val customDjProfiles by viewModel.customDjProfiles.collectAsStateWithLifecycle()
-                                        val genreRules by viewModel.genreRules.collectAsStateWithLifecycle()
                                         DjModeScreen(
                                             selectedTab = selectedDjTab,
                                             onSelectTab = viewModel::selectDjTab,
@@ -561,12 +538,16 @@ fun MaxmizeApp(
                                             onDeleteCustomProfile = viewModel::deleteCustomDjProfile,
                                             onUpsertGenreRule = viewModel::upsertGenreRule,
                                             onDeleteGenreRule = viewModel::deleteGenreRule,
+                                            onPreviewVoice = viewModel.playbackController::previewDjVoice,
                                         )
                                     }
 
                                     composable<MaxmizeRoute.Playlists> {
-                                        val playlists by viewModel.playlists.collectAsStateWithLifecycle()
-                                        val smartCounts by viewModel.smartPlaylistCounts.collectAsStateWithLifecycle()
+                                        val smartCounts = remember(tracks, trackAnalyses) {
+                                            SmartPlaylistType.entries.associateWith {
+                                                viewModel.smartPlaylistTracks(it).size
+                                            }
+                                        }
                                         PlaylistsScreen(
                                             playlists = playlists,
                                             smartPlaylistCounts = smartCounts,
@@ -583,10 +564,6 @@ fun MaxmizeApp(
                                     }
 
                                     composable<MaxmizeRoute.Search> {
-                                        val searchQuery by viewModel.searchQuery.collectAsStateWithLifecycle()
-                                        val searchResults by viewModel.searchResults.collectAsStateWithLifecycle()
-                                        val searchHistory by viewModel.searchHistory.collectAsStateWithLifecycle()
-                                        val artists by viewModel.artists.collectAsStateWithLifecycle()
                                         SearchScreen(
                                             query = searchQuery,
                                             results = searchResults,
@@ -610,15 +587,6 @@ fun MaxmizeApp(
                                     }
 
                                     composable<MaxmizeRoute.Settings> {
-                                        val equalizerState by viewModel.equalizerState.collectAsStateWithLifecycle()
-                                        val lyricsBatchStatus by viewModel.lyricsBatchStatus.collectAsStateWithLifecycle()
-                                        val artworkBatchStatus by viewModel.artworkBatchStatus.collectAsStateWithLifecycle()
-                                        val failedArtworkCount by viewModel.failedArtworkCount.collectAsStateWithLifecycle()
-                                        val metadataHealth by viewModel.metadataHealth.collectAsStateWithLifecycle()
-                                        val libraryStats by viewModel.libraryStats.collectAsStateWithLifecycle()
-                                        val undoHistory by viewModel.undoHistory.collectAsStateWithLifecycle()
-                                        val excludedFolders by viewModel.excludedFolders.collectAsStateWithLifecycle()
-                                        val tracks by viewModel.tracks.collectAsStateWithLifecycle()
                                         SettingsScreen(
                                             prefs = prefs,
                                             equalizerState = equalizerState,
@@ -656,10 +624,7 @@ fun MaxmizeApp(
                                             onSetDownloadLyricsOnPlayStart = viewModel::setDownloadLyricsOnPlayStart,
                                             onSetMusixmatchApiKey = viewModel::setMusixmatchApiKey,
                                             onBatchFetchLyrics = viewModel::batchFetchMissingLyrics,
-                                            onClearLyricsCache = {
-                                                viewModel.clearLyricsCache()
-                                                lyricsViewModel.onCacheCleared()
-                                            },
+                                            onClearLyricsCache = viewModel::clearLyricsCache,
                                             onSetAutoFixArtworkOnScan = viewModel::setAutoFixArtworkOnScan,
                                             onSetArtworkWifiOnly = viewModel::setArtworkWifiOnly,
                                             onBatchFixMissingArtwork = { viewModel.batchFixMissingArtwork(false) },
@@ -685,7 +650,6 @@ fun MaxmizeApp(
                                     }
 
                                     composable<MaxmizeRoute.Automix> {
-                                        val trackAnalyses by viewModel.trackAnalyses.collectAsStateWithLifecycle()
                                         AutomixScreen(
                                             automixState = automixState,
                                             automixConfig = prefs.automixConfig,
@@ -715,10 +679,6 @@ fun MaxmizeApp(
                                     }
 
                                     composable<MaxmizeRoute.AutomixSettings> {
-                                        val genres by viewModel.genres.collectAsStateWithLifecycle()
-                                        val playlists by viewModel.playlists.collectAsStateWithLifecycle()
-                                        val customDjProfiles by viewModel.customDjProfiles.collectAsStateWithLifecycle()
-                                        val genreRules by viewModel.genreRules.collectAsStateWithLifecycle()
                                         AutomixSettingsScreen(
                                             config = prefs.automixConfig,
                                             genres = genres,
@@ -732,12 +692,11 @@ fun MaxmizeApp(
                                             onDeleteCustomProfile = viewModel::deleteCustomDjProfile,
                                             onUpsertGenreRule = viewModel::upsertGenreRule,
                                             onDeleteGenreRule = viewModel::deleteGenreRule,
+                                            onPreviewVoice = viewModel.playbackController::previewDjVoice,
                                         )
                                     }
 
                                     composable<MaxmizeRoute.DjQueue> {
-                                        val trackAnalyses by viewModel.trackAnalyses.collectAsStateWithLifecycle()
-                                        val mixHistory by viewModel.mixHistory.collectAsStateWithLifecycle()
                                         DjQueueScreen(
                                             automixState = automixState,
                                             playbackState = playbackState,
@@ -756,8 +715,6 @@ fun MaxmizeApp(
 
                                     composable<MaxmizeRoute.SmartPlaylistDetail> { entry ->
                                         val route = entry.toRoute<MaxmizeRoute.SmartPlaylistDetail>()
-                                        val tracks by viewModel.tracks.collectAsStateWithLifecycle()
-                                        val trackAnalyses by viewModel.trackAnalyses.collectAsStateWithLifecycle()
                                         val type = runCatching { SmartPlaylistType.valueOf(route.typeName) }
                                             .getOrDefault(SmartPlaylistType.RECENTLY_PLAYED)
                                         val smartTracks = remember(tracks, trackAnalyses, type) {
@@ -778,8 +735,6 @@ fun MaxmizeApp(
 
                                     composable<MaxmizeRoute.AlbumDetail> { entry ->
                                         val route = entry.toRoute<MaxmizeRoute.AlbumDetail>()
-                                        val tracks by viewModel.tracks.collectAsStateWithLifecycle()
-                                        val albums by viewModel.albums.collectAsStateWithLifecycle()
                                         val albumTracks = remember(tracks, route.albumKey) {
                                             tracks.filter { MusicRepository.albumKey(it) == route.albumKey }
                                                 .sortedBy { it.trackNumber }
@@ -800,8 +755,6 @@ fun MaxmizeApp(
 
                                     composable<MaxmizeRoute.ArtistDetail> { entry ->
                                         val route = entry.toRoute<MaxmizeRoute.ArtistDetail>()
-                                        val tracks by viewModel.tracks.collectAsStateWithLifecycle()
-                                        val artists by viewModel.artists.collectAsStateWithLifecycle()
                                         val artistTracks = remember(tracks, route.artistName) {
                                             tracks.filter { it.artist == route.artistName }
                                         }
@@ -821,7 +774,6 @@ fun MaxmizeApp(
 
                                     composable<MaxmizeRoute.GenreDetail> { entry ->
                                         val route = entry.toRoute<MaxmizeRoute.GenreDetail>()
-                                        val tracks by viewModel.tracks.collectAsStateWithLifecycle()
                                         val genreTracks = remember(tracks, route.genreName) {
                                             tracks.filter { it.genre == route.genreName }
                                         }
@@ -840,7 +792,6 @@ fun MaxmizeApp(
 
                                     composable<MaxmizeRoute.FolderDetail> { entry ->
                                         val route = entry.toRoute<MaxmizeRoute.FolderDetail>()
-                                        val tracks by viewModel.tracks.collectAsStateWithLifecycle()
                                         val folderTracks = remember(tracks, route.folderPath) {
                                             tracks.filter { it.folderPath == route.folderPath }
                                         }
@@ -859,7 +810,6 @@ fun MaxmizeApp(
 
                                     composable<MaxmizeRoute.PlaylistDetail> { entry ->
                                         val route = entry.toRoute<MaxmizeRoute.PlaylistDetail>()
-                                        val tracks by viewModel.tracks.collectAsStateWithLifecycle()
                                         val playlistWithTracks by viewModel.observePlaylistWithTracks(route.playlistId)
                                             .collectAsStateWithLifecycle(initialValue = null)
                                         PlaylistDetailScreen(
@@ -879,7 +829,6 @@ fun MaxmizeApp(
                                     }
 
                                     composable<MaxmizeRoute.Equalizer> {
-                                        val equalizerState by viewModel.equalizerState.collectAsStateWithLifecycle()
                                         EqualizerScreen(
                                             eqState = equalizerState,
                                             playbackSpeed = playbackState.playbackSpeed,
@@ -901,7 +850,6 @@ fun MaxmizeApp(
                             if (useNavRail && playbackState.currentTrack != null) {
                                 MiniPlayer(
                                     playbackState = playbackState,
-                                    positionMsFlow = viewModel.playbackPositionMs,
                                     isAutomixActive = automixState.isActive,
                                     onOpenNowPlaying = { isNowPlayingOpen = true },
                                     onTogglePlayPause = viewModel.playbackController::togglePlayPause,
@@ -917,12 +865,11 @@ fun MaxmizeApp(
             // Full-Screen Expandable Now Playing Overlay
             AnimatedVisibility(
                 visible = isNowPlayingOpen && playbackState.currentTrack != null,
-                enter = slideInVertically(tween(260, easing = FastOutSlowInEasing)) { it } + fadeIn(tween(180)),
-                exit = slideOutVertically(tween(220, easing = FastOutSlowInEasing)) { it } + fadeOut(tween(160)),
+                enter = slideInVertically(initialOffsetY = { it }),
+                exit = slideOutVertically(targetOffsetY = { it }),
             ) {
                 NowPlayingScreen(
                     playbackState = playbackState,
-                    positionMsFlow = viewModel.playbackPositionMs,
                     isAutomixActive = automixState.isActive,
                     onCollapse = { isNowPlayingOpen = false },
                     onOpenDjMode = {
@@ -942,8 +889,15 @@ fun MaxmizeApp(
                     onToggleShuffle = viewModel.playbackController::toggleShuffle,
                     onCycleRepeat = viewModel.playbackController::cycleRepeat,
                     onToggleFavorite = viewModel::toggleFavorite,
-                    onOpenLyrics = { _ ->
-                        lyricsViewModel.openForCurrentPlayback()
+                    onOpenEqualizer = {
+                        isNowPlayingOpen = false
+                        navController.navigate(MaxmizeRoute.Equalizer)
+                    },
+                    onOpenLyrics = { tr ->
+                        lyricsOverrideTrackId = null
+                        if (currentLyrics?.trackId != tr.id) {
+                            viewModel.loadLyrics(tr)
+                        }
                         isLyricsOverlayOpen = true
                     },
                     onStartDjMix = { tr ->
@@ -960,24 +914,44 @@ fun MaxmizeApp(
                 )
             }
 
-            // Full-Screen Lyrics Screen (Reactively driven by LyricsViewModel)
+            // Full-Screen Editorial Lyrics Overlay (Reactively bound to current track)
             AnimatedVisibility(
-                visible = isLyricsOverlayOpen,
-                enter = slideInVertically(tween(260, easing = FastOutSlowInEasing)) { it } + fadeIn(tween(180)),
-                exit = slideOutVertically(tween(220, easing = FastOutSlowInEasing)) { it } + fadeOut(tween(160)),
+                visible = isLyricsOverlayOpen && activeLyricsTrack != null,
+                enter = slideInVertically(initialOffsetY = { it }) + fadeIn(),
+                exit = slideOutVertically(targetOffsetY = { it }) + fadeOut(),
             ) {
-                LyricsScreen(
-                    viewModel = lyricsViewModel,
-                    onDismiss = {
-                        isLyricsOverlayOpen = false
-                        lyricsViewModel.clearTrackOverride()
-                    },
-                )
+                activeLyricsTrack?.let { tr ->
+                    LyricsSheet(
+                        track = tr,
+                        lyricsResult = currentLyrics,
+                        positionMs = playbackState.positionMs,
+                        durationMs = playbackState.durationMs,
+                        isPlaying = playbackState.isPlaying,
+                        fontSizeSp = prefs.lyricsFontSizeSp,
+                        searchCandidates = lyricsCandidates,
+                        isSearchingOnline = isSearchingLyrics,
+                        onSeekTo = viewModel.playbackController::seekTo,
+                        onTogglePlayPause = viewModel.playbackController::togglePlayPause,
+                        onSkipPrevious = viewModel.playbackController::skipPrevious,
+                        onSkipNext = viewModel.playbackController::skipNext,
+                        onRefreshLyrics = { viewModel.refreshLyrics(tr) },
+                        onSearchOnline = { q -> viewModel.searchLyricsCandidates(tr, q) },
+                        onApplyCandidate = { cand -> viewModel.applyLyricsCandidate(tr, cand) },
+                        onAdjustSyncOffset = { delta -> viewModel.adjustLyricsSyncOffset(tr, delta) },
+                        onChangeFontSize = viewModel::setLyricsFontSize,
+                        onImportLyricsUri = { uri -> viewModel.importLyricsUri(tr, uri) },
+                        onSaveManualLyrics = { raw -> viewModel.saveManualLyrics(tr, raw) },
+                        onClearManualLyrics = { viewModel.clearManualLyrics(tr) },
+                        onDismiss = {
+                            isLyricsOverlayOpen = false
+                            lyricsOverrideTrackId = null
+                        },
+                    )
+                }
             }
 
             // Shared Bottom Sheets & Dialogs
             playlistTargetTracks?.let { target ->
-                val playlists by viewModel.playlists.collectAsStateWithLifecycle()
                 AddToPlaylistSheet(
                     playlists = playlists,
                     trackCount = target.size,
@@ -1006,8 +980,6 @@ fun MaxmizeApp(
             }
 
             infoTrack?.let { tr ->
-                val trackAnalyses by viewModel.trackAnalyses.collectAsStateWithLifecycle()
-                val undoHistory by viewModel.undoHistory.collectAsStateWithLifecycle()
                 TrackInfoSheet(
                     track = tr,
                     analysis = trackAnalyses[tr.id],
@@ -1019,8 +991,6 @@ fun MaxmizeApp(
             }
 
             editMetadataTrack?.let { tr ->
-                val artworkCandidates by viewModel.artworkCandidates.collectAsStateWithLifecycle()
-                val isSearchingArtwork by viewModel.isSearchingArtwork.collectAsStateWithLifecycle()
                 EditMetadataSheet(
                     track = tr,
                     metadataEditor = viewModel.container.metadataEditor,
@@ -1028,7 +998,6 @@ fun MaxmizeApp(
                     isSearchingArtwork = isSearchingArtwork,
                     onSearchArtworkOnline = viewModel::searchArtworkForTrack,
                     onApplyArtworkCandidate = viewModel::applyArtworkCandidate,
-                    onSmartAutoFix = viewModel::previewSmartAutoFix,
                     onSave = { title, artist, album, genre, year, art ->
                         viewModel.saveTrackMetadata(tr, title, artist, album, genre, year, art)
                     },

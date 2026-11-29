@@ -141,15 +141,17 @@ fun MetadataHealthDialog(
                                     overflow = TextOverflow.Ellipsis,
                                 )
                             }
-                            IconButton(onClick = { onAutoFixArtwork(track) }, modifier = Modifier.size(36.dp)) {
-                                Icon(Icons.Rounded.AutoFixHigh, contentDescription = "Auto-fix song info & cover", modifier = Modifier.size(18.dp))
+                            if (track.customArtworkUri.isNullOrBlank() && track.artworkUri.isNullOrBlank()) {
+                                IconButton(onClick = { onAutoFixArtwork(track) }, modifier = Modifier.size(34.dp)) {
+                                    Icon(Icons.Rounded.AutoFixHigh, contentDescription = "Fetch cover art", modifier = Modifier.size(18.dp))
+                                }
                             }
                             IconButton(
                                 onClick = {
                                     onDismiss()
                                     onEditTrack(track)
                                 },
-                                modifier = Modifier.size(36.dp),
+                                modifier = Modifier.size(34.dp),
                             ) {
                                 Icon(Icons.Rounded.Edit, contentDescription = "Edit track tags", modifier = Modifier.size(18.dp))
                             }
@@ -160,11 +162,11 @@ fun MetadataHealthDialog(
         },
         confirmButton = {
             Row {
-                if (flagged.isNotEmpty()) {
+                if (health.missingArtworkTracks.isNotEmpty()) {
                     TextButton(onClick = {
                         onBatchFixArtwork()
                         onDismiss()
-                    }) { Text("Auto-Fix Songs & Covers") }
+                    }) { Text("Auto-Fix Covers") }
                 }
                 TextButton(onClick = onDismiss) { Text("Close") }
             }

@@ -165,6 +165,7 @@ data class LyricLine(
 )
 
 enum class LyricsSource(val badgeLabel: String) {
+    NONE("UNAVAILABLE"),
     MANUAL_OR_IMPORTED("LOCAL / IMPORTED"),
     SIDECAR_LRC("LOCAL .LRC"),
     EMBEDDED_TAG("EMBEDDED"),
@@ -174,28 +175,18 @@ enum class LyricsSource(val badgeLabel: String) {
 }
 
 @Immutable
-data class LyricsDocument(
+data class LyricsResult(
     val trackId: String,
-    val lines: List<LyricLine>,
-    val rawText: String,
-    val isSynced: Boolean,
+    val lines: List<LyricLine> = emptyList(),
+    val rawText: String = "",
+    val isSynced: Boolean = false,
     val hasWordSync: Boolean = false,
-    val source: LyricsSource,
+    val source: LyricsSource = LyricsSource.NONE,
     val syncOffsetMs: Long = 0L,
     val providerName: String = "",
+    val isLoading: Boolean = false,
+    val statusNote: String? = null,
 )
-
-sealed class LyricsError {
-    data object Offline : LyricsError()
-    data object WifiOnlyBlocked : LyricsError()
-    data class NetworkFailure(val detail: String) : LyricsError()
-}
-
-sealed class LyricsLookupOutcome {
-    data class Found(val document: LyricsDocument) : LyricsLookupOutcome()
-    data class Empty(val trackId: String, val reason: String? = null) : LyricsLookupOutcome()
-    data class Failure(val trackId: String, val error: LyricsError) : LyricsLookupOutcome()
-}
 
 @Immutable
 data class LyricsSearchCandidate(
@@ -212,6 +203,12 @@ data class LyricsSearchCandidate(
 )
 
 // --- Offline Audio Analysis, Hierarchical Genre & Intelligent DJ / Automix Models ---
+
+enum class DjVoiceGender(val label: String) {
+    FEMALE("Female"),
+    MALE("Male"),
+    DEFAULT("System default"),
+}
 
 enum class MixMode(val label: String, val description: String) {
     SMART("Smart", "Genre-safe harmonic & tempo mixing"),
@@ -356,6 +353,9 @@ data class AutomixConfig(
     val mood: MoodFilter = MoodFilter.ENERGETIC,
     val autoGainEnabled: Boolean = true,
     val avoidRepeats: Boolean = true,
+    val djVoiceGender: DjVoiceGender = DjVoiceGender.DEFAULT,
+    val djVoiceRate: Float = 0.96f,
+    val djVoiceVolume: Float = 1.0f,
     val sourcePlaylistId: Long? = null,
     val sourceFolderPath: String? = null,
 )
@@ -416,7 +416,6 @@ data class ArtworkSearchCandidate(
     val releaseYear: Int?,
     val provider: String,
     val confidenceScore: Int,
-    val genre: String = "",
 )
 
 @Immutable

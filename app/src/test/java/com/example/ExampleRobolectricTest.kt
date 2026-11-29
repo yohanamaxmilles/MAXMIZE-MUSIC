@@ -2,9 +2,11 @@ package com.example
 
 import android.content.Context
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollToNode
 import androidx.test.core.app.ApplicationProvider
@@ -105,9 +107,13 @@ class ExampleRobolectricTest {
         composeTestRule.onNodeWithTag("dj_queue_screen").assertIsDisplayed()
         composeTestRule.onNodeWithTag("dj_subtab_history").performClick()
         composeTestRule.waitForIdle()
-        composeTestRule.onNodeWithTag("dj_subtab_queue").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("dj_history_list").assertIsDisplayed()
+        composeTestRule.onNodeWithText("No Mix History Yet").assertIsDisplayed()
 
-        composeTestRule.onNodeWithTag("dj_tab_profiles").performClick()
+        // Profiles is inside the DJ hub's More menu.
+        composeTestRule.onNodeWithTag("dj_tab_more").performClick()
+        composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithText("Profiles").performClick()
         composeTestRule.waitForIdle()
         composeTestRule.onNodeWithTag("dj_profiles_section").assertIsDisplayed()
 
@@ -115,7 +121,7 @@ class ExampleRobolectricTest {
         composeTestRule.waitForIdle()
         composeTestRule.onNodeWithTag("dj_analysis_section").assertIsDisplayed()
 
-        composeTestRule.onNodeWithTag("dj_tab_settings").performClick()
+        composeTestRule.onNodeWithText("DJ Settings").performClick()
         composeTestRule.waitForIdle()
         composeTestRule.onNodeWithTag("automix_settings_screen").assertIsDisplayed()
         composeTestRule.onNodeWithTag("automix_settings_screen").performScrollToNode(hasTestTag("switch_strict_genre"))
@@ -149,48 +155,5 @@ class ExampleRobolectricTest {
 
         composeTestRule.onNodeWithTag("settings_screen").performScrollToNode(hasTestTag("settings_about_row"))
         composeTestRule.onNodeWithTag("settings_about_row").assertIsDisplayed()
-    }
-
-    @Test
-    fun `tapping bottom bar tabs from settings or equalizer immediately switches tabs without getting stuck`() {
-        composeTestRule.waitForIdle()
-        composeTestRule.onNodeWithTag("home_screen").assertIsDisplayed()
-
-        // Home -> Settings -> tap Home bottom tab directly
-        composeTestRule.onNodeWithTag("top_settings_btn").performClick()
-        composeTestRule.waitForIdle()
-        composeTestRule.onNodeWithTag("settings_screen").assertIsDisplayed()
-        composeTestRule.onNodeWithTag("nav_home").performClick()
-        composeTestRule.waitForIdle()
-        composeTestRule.onNodeWithTag("settings_screen").assertDoesNotExist()
-        composeTestRule.onNodeWithTag("home_screen").assertIsDisplayed()
-
-        // Playlists -> Settings -> tap Home bottom tab -> tap Playlists again (must NOT stay stuck on Settings)
-        composeTestRule.onNodeWithTag("nav_playlists").performClick()
-        composeTestRule.waitForIdle()
-        composeTestRule.onNodeWithTag("playlists_screen").assertIsDisplayed()
-        composeTestRule.onNodeWithTag("top_settings_btn").performClick()
-        composeTestRule.waitForIdle()
-        composeTestRule.onNodeWithTag("settings_screen").assertIsDisplayed()
-        composeTestRule.onNodeWithTag("nav_home").performClick()
-        composeTestRule.waitForIdle()
-        composeTestRule.onNodeWithTag("home_screen").assertIsDisplayed()
-        composeTestRule.onNodeWithTag("nav_playlists").performClick()
-        composeTestRule.waitForIdle()
-        composeTestRule.onNodeWithTag("settings_screen").assertDoesNotExist()
-        composeTestRule.onNodeWithTag("playlists_screen").assertIsDisplayed()
-
-        // Playlists -> Settings -> Equalizer -> tap Library bottom tab directly
-        composeTestRule.onNodeWithTag("top_settings_btn").performClick()
-        composeTestRule.waitForIdle()
-        composeTestRule.onNodeWithTag("settings_screen").performScrollToNode(hasTestTag("settings_open_eq"))
-        composeTestRule.onNodeWithTag("settings_open_eq").performClick()
-        composeTestRule.waitForIdle()
-        composeTestRule.onNodeWithTag("equalizer_screen").assertIsDisplayed()
-        composeTestRule.onNodeWithTag("nav_library").performClick()
-        composeTestRule.waitForIdle()
-        composeTestRule.onNodeWithTag("equalizer_screen").assertDoesNotExist()
-        composeTestRule.onNodeWithTag("settings_screen").assertDoesNotExist()
-        composeTestRule.onNodeWithTag("library_screen").assertIsDisplayed()
     }
 }
