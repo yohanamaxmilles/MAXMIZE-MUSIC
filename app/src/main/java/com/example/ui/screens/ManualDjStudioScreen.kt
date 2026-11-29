@@ -42,15 +42,18 @@ fun ManualDjStudioScreen(
                 DeckControlCard(1, state.deckB, onTogglePlayback, onCue, onSetCue, onJog, onPitch, onEq, Modifier.weight(1f))
             }
         }
-        item { Text("LOAD TRACK", style = MaterialTheme.typography.titleMedium) }
+        item {
+            Text("LOAD TRACK", style = MaterialTheme.typography.titleMedium)
+            if (state.isActive) Text("Stop Automix before loading tracks into manual decks.", color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+        }
         items(tracks, key = { it.id }) { track ->
             Card(Modifier.fillMaxWidth()) {
                 Column(Modifier.fillMaxWidth().padding(12.dp)) {
                     Text(track.title, style = MaterialTheme.typography.titleSmall)
                     Text(track.artist, style = MaterialTheme.typography.bodySmall)
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        OutlinedButton(onClick = { onLoadTrack(0, track.id) }) { Text("Load A") }
-                        OutlinedButton(onClick = { onLoadTrack(1, track.id) }) { Text("Load B") }
+                        OutlinedButton(enabled = !state.isActive, onClick = { onLoadTrack(0, track.id) }) { Text("Load A") }
+                        OutlinedButton(enabled = !state.isActive, onClick = { onLoadTrack(1, track.id) }) { Text("Load B") }
                     }
                 }
             }
